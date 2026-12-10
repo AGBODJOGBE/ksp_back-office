@@ -26,6 +26,13 @@ export interface ApiClientOptions {
 
 const API_PREFIX = '/api/v1/';
 
+/** Fichier rendu par la gateway (export CSV) : contenu et nom proposé, s'il est lisible. */
+export interface DownloadedFile {
+  blob: Blob;
+  /** Nom tiré de `Content-Disposition` ; `null` si l'en-tête n'est pas exposé (politique CORS). */
+  fileName: string | null;
+}
+
 export interface ApiClient {
   request<T>(method: HttpMethod, path: string, options?: RequestOptions): Promise<T>;
   get<T>(path: string, options?: RequestOptions): Promise<T>;
@@ -33,6 +40,14 @@ export interface ApiClient {
   put<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
   patch<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
   delete<T>(path: string, options?: RequestOptions): Promise<T>;
+  /** GET d'un fichier (`accept` : son type, par exemple `text/csv`) ; une erreur reste une ApiError. */
+  download(path: string, accept: string, options?: RequestOptions): Promise<DownloadedFile>;
+}
+
+/** Nom de fichier d'un en-tête `Content-Disposition` (`attachment; filename="x.csv"`). */
+function fileNameOf(disposition: string | null): string | null {
+  const match = disposition?.match(/filename="?([^";]+)"?/i);
+  return match?.[1] ?? null;
 }
 
 /** En-tête de corrélation créé par la gateway pour chaque requête (exposé par sa politique CORS). */
@@ -59,8 +74,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return url.toString();
   }
 
-  async function send<T>(method: HttpMethod, path: string, request: RequestOptions, canRetry: boolean) {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+  async function send<T>(
+    method: HttpMethod,
+    path: string,
+    request: RequestOptions,
+    canRetry: boolean,
+    accept = 'application/json',
+  ): Promise<T> {
+    const headers: Record<string, string> = { Accept: accept };
     if (request.body !== undefined) headers['Content-Type'] = 'application/json';
     if (request.idempotencyKey) headers['Idempotency-Key'] = request.idempotencyKey;
     const token = request.auth === false ? null : (options.getAccessToken?.() ?? null);
@@ -84,10 +105,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
 
     if (response.status === 401 && canRetry && request.auth !== false && options.refreshSession) {
-      if (await options.refreshSession()) return send<T>(method, path, request, false);
+      if (await options.refreshSession()) return send<T>(method, path, request, false, accept);
     }
 
     if (response.status === 204) return undefined as T;
+    if (accept !== 'application/json' && response.ok) {
+      const file: DownloadedFile = {
+        blob: await response.blob(),
+        fileName: fileNameOf(response.headers.get('Content-Disposition')),
+      };
+      return file as T;
+    }
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       const correlationId = response.headers.get(CORRELATION_HEADER) ?? undefined;
@@ -106,5 +134,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     put: (path, body, requestOptions) => request('PUT', path, { ...requestOptions, body }),
     patch: (path, body, requestOptions) => request('PATCH', path, { ...requestOptions, body }),
     delete: (path, requestOptions) => request('DELETE', path, requestOptions),
+    download: (path, accept, requestOptions = {}) =>
+      send<DownloadedFile>('GET', path, requestOptions, true, accept),
   };
 }

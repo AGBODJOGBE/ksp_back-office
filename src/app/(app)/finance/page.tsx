@@ -1,7 +1,9 @@
-import { redirect } from 'next/navigation';
-import { billingPaths } from '@/features/billing';
+import { FinanceHome } from './finance-home';
 
-/** `/finance` (entrée du menu) ouvre les factures, premier onglet ouvert à tous les rôles du module. */
+/**
+ * `/finance` (entrée du menu) ouvre le premier onglet que les droits de la session permettent (les
+ * factures pour la plupart des rôles, les transactions pour l'administrateur du Recouvrement).
+ */
 export default function FinancePage() {
-  redirect(billingPaths.invoices);
+  return <FinanceHome />;
 }

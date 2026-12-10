@@ -2,15 +2,7 @@ import type { BadgeTone } from '@/components/ui/badge';
 
 /** Textes des paiements en ligne du back-office (module Finance). */
 
-export const paymentPaths = {
-  list: '/finance/paiements',
-  /** Paiements d'un objet (mission ou facture), depuis sa fiche. */
-  forSubject: (id: string) => `/finance/paiements?objet=${encodeURIComponent(id)}`,
-  /** Écarts de montant pas encore traités (`underReview=true`). */
-  toReview: '/finance/paiements?a-examiner=1',
-  /** Reversements par Mobile Money (ADR-041). */
-  payouts: '/finance/reversements',
-} as const;
+export { paymentPaths } from './paths';
 
 type StatusLabel = { label: string; tone: BadgeTone };
 

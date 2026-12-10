@@ -3,4 +3,5 @@ export { type PaymentAccess, paymentAccess } from './access';
 // Écrans chargés à la demande (voir components/lazy.tsx).
 export { PaymentsList, PayoutsList } from './components/lazy';
 export { payoutTexts } from './payout-texts';
-export { paymentPaths, paymentTexts } from './texts';
+export { paymentPaths } from './paths';
+export { paymentTexts } from './texts';

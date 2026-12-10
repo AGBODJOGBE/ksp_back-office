@@ -35,6 +35,8 @@ describe('accès aux modules du back-office', () => {
     expect(isModuleVisible('finance', fromRoles(['finance_officer']))).toBe(true);
     // Rôles du contrat : factures ouvertes au Nettoyage, comptes entreprise au support seul.
     expect(isModuleVisible('finance', fromRoles(['cleaning_supervisor']))).toBe(true);
+    // Transactions du Recouvrement (ADR-065) : l'admin du Recouvrement ouvre la Finance.
+    expect(isModuleVisible('finance', fromRoles(['recovery_admin']))).toBe(true);
     expect(isModuleVisible('clients', fromRoles(['support_agent']))).toBe(true);
     expect(isModuleVisible('clients', fromRoles(['cleaning_admin']))).toBe(false);
     // Notifications (ADR-039) : direction et support client seulement.

@@ -88,8 +88,10 @@ export const MODULES: readonly BackofficeModule[] = [
     description:
       'Paiements reçus, portefeuilles, demandes de versement validées par une autre personne, factures et avoirs, rapprochement.',
     // Rôles du contrat : factures (finance, superviseur et admin du Nettoyage), réglages (sans le
-    // superviseur), paiements en ligne (finance, admin du Nettoyage). super_admin voit tout.
-    roles: ['finance_officer', 'cleaning_supervisor', 'cleaning_admin', SUPER_ADMIN],
+    // superviseur), paiements en ligne (finance, admin du Nettoyage). Transactions du grand livre
+    // (ADR-065) : l'admin du Recouvrement lit celles du Recouvrement (rôle par défaut de
+    // `wallet.transactions.read_recovery`). super_admin voit tout.
+    roles: ['finance_officer', 'cleaning_supervisor', 'cleaning_admin', 'recovery_admin', SUPER_ADMIN],
     phase: 1,
     group: 'finance',
   },

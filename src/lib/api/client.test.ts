@@ -139,4 +139,34 @@ describe('client de la gateway', () => {
     expect(calls[0]?.init.body).toBe('{"depositPercent":30}');
     expect((calls[0]?.init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
   });
+
+  it('télécharge un fichier (export CSV) avec son nom, et garde les erreurs en ApiError', async () => {
+    const csv = new Response('date;transaction\r\n', {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="transactions-2026-11-01-2026-12-01.csv"',
+      },
+    });
+    const refused = json(400, {
+      error: { code: 'WALLET_VALIDATION_FAILED', message: 'Période trop longue.', details: { field: 'to' } },
+    });
+    const { client, calls } = setup([csv, refused], { getAccessToken: () => 'jeton' });
+
+    const file = await client.download('/api/v1/admin/finance/transactions/export', 'text/csv', {
+      query: { from: 'a', to: 'b' },
+    });
+    expect(file.fileName).toBe('transactions-2026-11-01-2026-12-01.csv');
+    expect(await file.blob.text()).toBe('date;transaction\r\n');
+    expect((calls[0]?.init.headers as Record<string, string>).Accept).toBe('text/csv');
+    expect(calls[0]?.url).toBe('https://api.ksp.bj/api/v1/admin/finance/transactions/export?from=a&to=b');
+
+    await expect(
+      client.download('/api/v1/admin/finance/transactions/export', 'text/csv'),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'WALLET_VALIDATION_FAILED',
+      message: 'Période trop longue.',
+    });
+  });
 });
