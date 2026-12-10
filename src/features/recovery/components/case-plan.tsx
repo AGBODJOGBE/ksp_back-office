@@ -19,8 +19,11 @@ import {
 } from '@/features/recovery/case-texts';
 import { decidePlan } from '@/features/recovery/cases-api';
 import { attempt } from '@/features/recovery/errors';
+import { caseExtraTexts } from '@/features/recovery/case-extra-texts';
+import { planAwaitingLabel } from '@/features/recovery/litigation-texts';
 import { actorName, formatBps, recoveryTexts } from '@/features/recovery/texts';
 import { confirmLabels, field, type OnDone } from './case-action-parts';
+import { DebtorPlanReview } from './case-debtor';
 import { Note } from './parts';
 
 const t = caseDetailTexts.plan;
@@ -108,7 +111,12 @@ export function CurrentPlan({
 }) {
   const plan = item.currentPlan;
   if (!plan) return <Note>{t.none}</Note>;
-  const awaitingApproval = plan.status === 'proposed' && !plan.withinScale;
+  // `awaiting` (contrat) dit qui doit agir ; absent, la validation hors barème suit le statut.
+  const awaitingApproval =
+    plan.awaiting === undefined
+      ? plan.status === 'proposed' && !plan.withinScale
+      : plan.awaiting === 'supervisor';
+  const awaitingReview = plan.awaiting === 'agent';
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -127,6 +135,11 @@ export function CurrentPlan({
           { term: t.renegotiation, value: plan.renegotiation ? c.yes : null },
           { term: t.missed, value: plan.missedCount ? String(plan.missedCount) : null },
           { term: t.signed, value: plan.signedAt ? formatDateTime(plan.signedAt) : null },
+          {
+            term: caseExtraTexts.review.awaiting,
+            value: plan.awaiting ? planAwaitingLabel(plan.awaiting) : null,
+          },
+          { term: caseExtraTexts.review.rejection, value: plan.rejectionReason ?? null },
         ]}
       />
       {plan.violations.length ? (
@@ -148,6 +161,9 @@ export function CurrentPlan({
           { key: 'status', header: t.installmentStatus, cell: (row) => installmentStatusLabel(row.status) },
         ]}
       />
+      {awaitingReview && access.debtorRelations && item.status === 'active' ? (
+        <DebtorPlanReview item={item} plan={plan} onDone={onDone} />
+      ) : null}
       {awaitingApproval && access.assess ? <PlanApproval plan={plan} onDone={onDone} /> : null}
       {awaitingApproval && !access.assess ? <Note>{p.approvalReserved}</Note> : null}
     </div>

@@ -28,6 +28,8 @@ export const offlinePaymentSchema = z.object({
   collectionId: nullableString,
   createdAt: z.string(),
   partnerAssignmentId: nullableString,
+  /** Somme déclarée par un partenaire : date limite de son virement à KSP (jour) ; `null` sinon. */
+  transferBy: nullableString,
 });
 export type OfflinePayment = z.infer<typeof offlinePaymentSchema>;
 

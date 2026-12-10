@@ -35,3 +35,8 @@ export const CaseDetail = dynamic(() => import('./case-detail').then((m) => m.Ca
 export const OfflinePayments = dynamic(() => import('./offline-payments').then((m) => m.OfflinePayments), {
   loading,
 });
+export const PartnersList = dynamic(() => import('./partners-list').then((m) => m.PartnersList), { loading });
+export const PartnerDetail = dynamic(() => import('./partner-detail').then((m) => m.PartnerDetail), {
+  loading,
+});
+export const NewPartner = dynamic(() => import('./partner-detail').then((m) => m.NewPartner), { loading });

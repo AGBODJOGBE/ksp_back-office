@@ -1,7 +1,9 @@
 import { recoveryAccess } from './access';
-import { caseSteps, estimatePlan, readCaseFilters, stageTargets } from './case-logic';
+import { caseSteps, estimatePlan, nextLitigationAction, readCaseFilters, stageTargets } from './case-logic';
 import { recoveryCase } from './case-fixtures.test-utils';
-import { caseSchema } from './case-schemas';
+import { feeQuote, notice as rawNotice } from './litigation-fixtures.test-utils';
+import { feeQuoteSchema, formalNoticeSchema } from './litigation-schemas';
+import { type Case, caseSchema } from './case-schemas';
 import { uuid } from './fixtures.test-utils';
 import { recoveryPaths } from './paths';
 
@@ -45,32 +47,84 @@ describe('file des dossiers : filtres lus dans l’adresse', () => {
 });
 
 describe('étapes de la fiche', () => {
-  it('recevabilité en cours tant que le dossier est à l’examen', () => {
-    expect(caseSteps({ status: 'under_review', stage: null })).toMatchObject({
-      review: 'current',
-      notice: 'upcoming',
-    });
-    expect(caseSteps({ status: 'awaiting_fee', stage: null }).review).toBe('upcoming');
+  const step = (status: Case['status'], stage: Case['stage'], feeQuotes: Case['feeQuotes'] = []) => ({
+    status,
+    stage,
+    feeQuotes,
   });
 
-  it('étape amiable : les précédentes sont faites ; contentieux regroupé', () => {
-    expect(caseSteps({ status: 'active', stage: 'payment_plan' })).toEqual({
+  it('recevabilité en cours tant que le dossier est à l’examen', () => {
+    expect(caseSteps(step('under_review', null))).toMatchObject({ review: 'current', notice: 'upcoming' });
+    expect(caseSteps(step('awaiting_fee', null)).review).toBe('upcoming');
+  });
+
+  it('ordre du métier : amiable, mise en demeure, escalade, partenaire, clôture', () => {
+    expect(caseSteps(step('active', 'payment_plan'))).toEqual({
       review: 'done',
       notice: 'done',
       payment_plan: 'current',
       amicable: 'upcoming',
-      litigation: 'upcoming',
+      formal_notice: 'upcoming',
+      escalation: 'upcoming',
+      partner: 'upcoming',
+      closure: 'upcoming',
     });
-    expect(caseSteps({ status: 'active', stage: 'bailiff' }).litigation).toBe('current');
-    expect(caseSteps({ status: 'closed', stage: 'amicable' }).amicable).toBe('done');
+    expect(caseSteps(step('active', 'formal_notice')).formal_notice).toBe('current');
+    const quoted = caseSteps(step('active', 'formal_notice', [feeQuoteSchema.parse(feeQuote())]));
+    expect(quoted).toMatchObject({ formal_notice: 'done', escalation: 'current', partner: 'upcoming' });
+    expect(caseSteps(step('active', 'bailiff'))).toMatchObject({ escalation: 'done', partner: 'current' });
   });
 
-  it('changement d’étape : seulement vers les étapes amiables suivantes d’un dossier actif', () => {
+  it('dossier clos : étapes atteintes faites, les autres sans objet, clôture faite', () => {
+    expect(caseSteps(step('closed', 'amicable'))).toMatchObject({
+      amicable: 'done',
+      formal_notice: 'skipped',
+      partner: 'skipped',
+      closure: 'done',
+    });
+  });
+
+  it('changement d’étape : vers l’avant seulement, jusqu’à la mise en demeure', () => {
     expect(stageTargets({ status: 'active', stage: 'notice' })).toEqual(['payment_plan', 'amicable']);
     expect(stageTargets({ status: 'active', stage: 'payment_plan' })).toEqual(['amicable']);
-    expect(stageTargets({ status: 'active', stage: 'amicable' })).toEqual([]);
+    expect(stageTargets({ status: 'active', stage: 'amicable' })).toEqual(['formal_notice']);
     expect(stageTargets({ status: 'active', stage: 'formal_notice' })).toEqual([]);
     expect(stageTargets({ status: 'suspended', stage: 'notice' })).toEqual([]);
+  });
+});
+
+describe('action suivante du contentieux', () => {
+  const notice = (overrides: Record<string, unknown> = {}) => formalNoticeSchema.parse(rawNotice(overrides));
+  const now = new Date('2026-12-10T10:00:00Z');
+  const base = {
+    status: 'active' as Case['status'],
+    stage: 'formal_notice' as Case['stage'],
+    notices: [] as Case['notices'],
+    partnerAssignment: null as Case['partnerAssignment'],
+    nextDeadline: null as Case['nextDeadline'],
+  };
+
+  it('de la relance amiable à la mise en demeure, puis sa remise et son délai', () => {
+    expect(nextLitigationAction({ ...base, stage: 'amicable' }, now)?.action).toBe('to_formal_notice');
+    expect(nextLitigationAction(base, now)?.action).toBe('issue_notice');
+    expect(nextLitigationAction({ ...base, notices: [notice()] }, now)?.action).toBe('record_delivery');
+    const delivered = notice({ status: 'delivered', deadlineAt: '2026-12-20T10:00:00Z' });
+    expect(nextLitigationAction({ ...base, notices: [delivered] }, now)).toEqual({
+      action: 'wait_notice',
+      at: '2026-12-20T10:00:00Z',
+    });
+    const expired = notice({ status: 'delivered', deadlineAt: '2026-12-01T10:00:00Z' });
+    expect(nextLitigationAction({ ...base, notices: [expired] }, now)?.action).toBe('escalate_bailiff');
+  });
+
+  it('décision du créancier attendue, partenaire, clôture ; rien avant le contentieux', () => {
+    const waiting = { kind: 'creditor_decision' as const, dueAt: '2026-12-24T10:00:00Z' };
+    expect(nextLitigationAction({ ...base, nextDeadline: waiting }, now)?.action).toBe('wait_creditor');
+    expect(nextLitigationAction({ ...base, stage: 'bailiff' }, now)?.action).toBe('assign_partner');
+    expect(nextLitigationAction({ ...base, stage: 'litigation' }, now)?.action).toBe('assign_partner');
+    expect(nextLitigationAction({ ...base, status: 'closed' }, now)?.action).toBe('closed');
+    expect(nextLitigationAction({ ...base, stage: 'notice' }, now)).toBeNull();
+    expect(nextLitigationAction({ ...base, status: 'suspended' }, now)).toBeNull();
   });
 });
 
@@ -124,11 +178,38 @@ describe('fiche et droits', () => {
       stage: true,
       disputes: false,
     });
-    expect(recoveryAccess(['legal_officer'])).toMatchObject({ assess: false, stage: true, disputes: true });
+    expect(recoveryAccess(['legal_officer'])).toMatchObject({
+      assess: false,
+      stage: true,
+      disputes: true,
+      litigation: true,
+      close: false,
+      journalExport: true,
+      debtorRelations: false,
+      partnersManage: true,
+    });
     expect(recoveryAccess(['finance_officer'])).toMatchObject({
       work: false,
       offlinePayments: true,
       cases: true,
+      documents: true,
+      provisionRefunds: true,
+      litigation: false,
+      partnersRead: false,
+    });
+    expect(recoveryAccess(['recovery_agent'])).toMatchObject({
+      debtorRelations: true,
+      documents: true,
+      litigation: false,
+      close: false,
+      journalExport: false,
+      partnersRead: false,
+    });
+    expect(recoveryAccess(['recovery_supervisor'])).toMatchObject({
+      close: true,
+      journalExport: true,
+      partnersRead: true,
+      partnersManage: false,
     });
   });
 });

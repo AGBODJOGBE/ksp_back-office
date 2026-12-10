@@ -61,6 +61,7 @@ export const recoveryTexts = {
     offlinePayments: 'Paiements hors ligne',
     pricing: 'Tarification',
     invoices: 'Factures de commission',
+    partners: 'Partenaires',
     settings: 'Réglages',
   },
   common: {

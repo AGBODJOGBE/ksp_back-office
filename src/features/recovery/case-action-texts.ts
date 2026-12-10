@@ -15,7 +15,7 @@ export const caseActionTexts = {
       'Le créancier dispose de 15 jours pour compléter son dossier ; sans complément, il est classé.',
     reject: 'Déclarer irrecevable',
     rejectTitle: 'Déclarer le dossier irrecevable',
-    rejectText: 'Les frais de dossier sont remboursés au créancier, moins le forfait d’étude.',
+    rejectText: 'Les frais d’étude du dossier restent acquis : ils ne sont jamais remboursés.',
     reason: 'Motif du refus',
     note: 'Motif transmis au créancier',
     waiting: 'Le créancier complète son dossier : la décision reprendra à son retour.',
@@ -131,7 +131,7 @@ export const caseActionTexts = {
   stage: {
     open: 'Changer d’étape',
     title: 'Changer l’étape du dossier',
-    text: 'Seules les étapes amiables suivantes sont proposées ; la mise en demeure et la suite arrivent avec le contentieux.',
+    text: 'Seules les étapes suivantes sont proposées, jusqu’à la mise en demeure. L’huissier et le judiciaire s’ouvrent par un devis accepté du créancier (contentieux).',
     target: 'Nouvelle étape',
     reason: 'Motif',
     reasonHint: 'De 3 à 1 000 caractères, inscrit au journal.',
