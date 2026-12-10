@@ -40,40 +40,120 @@ export function readCaseFilters(params: { get: (name: string) => string | null }
   return filters;
 }
 
-/** Étapes amiables livrées ; au-delà (mise en demeure, huissier, judiciaire) : contentieux, R5. */
+/** Étapes amiables ; au-delà (mise en demeure, huissier, judiciaire) : le contentieux. */
 export const AMICABLE_STAGES = ['notice', 'payment_plan', 'amicable'] as const satisfies readonly CaseStage[];
 const LITIGATION: readonly string[] = ['formal_notice', 'bailiff', 'litigation'];
 export const isLitigation = (stage: string | null) => !!stage && LITIGATION.includes(stage);
 
 /**
- * Étapes proposées au changement : les étapes amiables qui suivent l'étape actuelle (`notice` →
- * `payment_plan` → `amicable`, ou `notice` → `amicable`). Retour en arrière et sauts : jamais proposés
- * (« à valider ») ; un refus du service s'affiche.
+ * Étapes proposées au changement manuel, vers l'avant seulement : `notice` → `payment_plan` ou
+ * `amicable`, `payment_plan` → `amicable`, `amicable` → `formal_notice`. Retour en arrière, sauts
+ * (accord du créancier) et étapes payantes (devis accepté) : jamais proposés ici (« à valider ») ;
+ * un refus du service s'affiche.
  */
+const MANUAL_TARGETS: Partial<Record<CaseStage, readonly CaseStage[]>> = {
+  notice: ['payment_plan', 'amicable'],
+  payment_plan: ['amicable'],
+  amicable: ['formal_notice'],
+};
+
 export function stageTargets(item: Pick<Case, 'status' | 'stage'>): CaseStage[] {
   if (item.status !== 'active' || !item.stage) return [];
-  const index = (AMICABLE_STAGES as readonly string[]).indexOf(item.stage);
-  return index < 0 ? [] : AMICABLE_STAGES.slice(index + 1);
+  return [...(MANUAL_TARGETS[item.stage] ?? [])];
 }
 
-export type StepState = 'done' | 'current' | 'upcoming';
-export type StepId = 'review' | 'notice' | 'payment_plan' | 'amicable' | 'litigation';
-export const STEP_IDS: readonly StepId[] = ['review', 'notice', 'payment_plan', 'amicable', 'litigation'];
+export type StepState = 'done' | 'current' | 'upcoming' | 'skipped';
+export type StepId =
+  'review' | 'notice' | 'payment_plan' | 'amicable' | 'formal_notice' | 'escalation' | 'partner' | 'closure';
+export const STEP_IDS: readonly StepId[] = [
+  'review',
+  'notice',
+  'payment_plan',
+  'amicable',
+  'formal_notice',
+  'escalation',
+  'partner',
+  'closure',
+];
 
-/** État de chaque étape de la fiche, dans l'ordre du métier : recevabilité, puis étapes du dossier. */
-export function caseSteps(item: Pick<Case, 'status' | 'stage'>): Record<StepId, StepState> {
+type StepCase = Pick<Case, 'status' | 'stage' | 'feeQuotes'>;
+
+/** Étape de la fiche en cours pour une étape du dossier (affichage seulement). */
+function currentStep(item: StepCase): StepId | null {
+  if (!item.stage) return null;
+  if (item.stage === 'formal_notice') {
+    return item.feeQuotes.some((quote) => quote.stage === 'bailiff') ? 'escalation' : 'formal_notice';
+  }
+  if (item.stage === 'bailiff' || item.stage === 'litigation') return 'partner';
+  return item.stage;
+}
+
+/**
+ * État de chaque étape de la fiche, dans l'ordre du métier : recevabilité, étapes amiables, mise en
+ * demeure, escalade (devis soumis), partenaire (étape payante ouverte), clôture. Dossier clos : les
+ * étapes jamais atteintes sont « sans objet ».
+ */
+export function caseSteps(item: StepCase): Record<StepId, StepState> {
   const steps = Object.fromEntries(STEP_IDS.map((id) => [id, 'upcoming'])) as Record<StepId, StepState>;
   if (['draft', 'awaiting_fee'].includes(item.status)) return steps;
   if (['under_review', 'info_requested', 'rejected'].includes(item.status)) {
     return { ...steps, review: 'current' };
   }
-  const current: StepId | null = isLitigation(item.stage) ? 'litigation' : (item.stage as StepId | null);
-  const at = current ? STEP_IDS.indexOf(current) : STEP_IDS.length;
+  const closed = item.status === 'closed';
+  const current = currentStep(item);
+  const at = current ? STEP_IDS.indexOf(current) : 1;
   STEP_IDS.forEach((id, index) => {
     if (index < at) steps[id] = 'done';
-    else if (index === at) steps[id] = item.status === 'closed' ? 'done' : 'current';
+    else if (index === at) steps[id] = closed ? 'done' : 'current';
+    else if (closed) steps[id] = 'skipped';
   });
+  if (closed) steps.closure = 'done';
   return steps;
+}
+
+export type NextAction =
+  | 'to_formal_notice'
+  | 'issue_notice'
+  | 'record_delivery'
+  | 'wait_notice'
+  | 'escalate_bailiff'
+  | 'wait_creditor'
+  | 'assign_partner'
+  | 'follow_partner'
+  | 'follow_lawyer'
+  | 'closed';
+
+/**
+ * Action suivante du contentieux mise en avant sur la fiche (indicative, aucune décision : le service
+ * refuse ce qui n'est pas encore possible). `at` : fin du délai de la mise en demeure à attendre.
+ */
+export function nextLitigationAction(
+  item: Pick<Case, 'status' | 'stage' | 'notices' | 'partnerAssignment' | 'nextDeadline'>,
+  now: Date = new Date(),
+): { action: NextAction; at?: string } | null {
+  if (item.status === 'closed') return isLitigation(item.stage) ? { action: 'closed' } : null;
+  if (item.status !== 'active') return null;
+  if (item.nextDeadline?.kind === 'creditor_decision' && isLitigation(item.stage)) {
+    return { action: 'wait_creditor' };
+  }
+  const activePartner = item.partnerAssignment?.status === 'active';
+  switch (item.stage) {
+    case 'amicable':
+      return { action: 'to_formal_notice' };
+    case 'formal_notice': {
+      const notice = item.notices.at(-1);
+      if (!notice) return { action: 'issue_notice' };
+      if (notice.status === 'issued' || !notice.deadlineAt) return { action: 'record_delivery' };
+      if (new Date(notice.deadlineAt) > now) return { action: 'wait_notice', at: notice.deadlineAt };
+      return { action: 'escalate_bailiff' };
+    }
+    case 'bailiff':
+      return { action: activePartner ? 'follow_partner' : 'assign_partner' };
+    case 'litigation':
+      return { action: activePartner ? 'follow_lawyer' : 'assign_partner' };
+    default:
+      return null;
+  }
 }
 
 const DAY = 86_400_000;

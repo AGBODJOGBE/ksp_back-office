@@ -11,7 +11,8 @@ const t = recoveryTexts.tabs;
 
 /**
  * Onglets du module, dans l'ordre du métier : suivre (tableau de bord), traiter les dossiers, valider
- * l'argent reçu hors ligne, régler les prix, suivre les factures de commission, régler le module.
+ * l'argent reçu hors ligne, régler les prix, suivre les factures de commission, tenir le référentiel des
+ * partenaires du contentieux, régler le module.
  * Chaque onglet suit les rôles de la route qui l'alimente (affichage seulement).
  */
 export function tabsFor(access: RecoveryAccess): SubNavItem[] {
@@ -21,6 +22,7 @@ export function tabsFor(access: RecoveryAccess): SubNavItem[] {
     { href: recoveryPaths.offlinePayments, label: t.offlinePayments, show: access.offlinePayments },
     { href: recoveryPaths.pricing, label: t.pricing, show: access.pricingRead },
     { href: recoveryPaths.invoices, label: t.invoices, show: access.commissionInvoices },
+    { href: recoveryPaths.partners, label: t.partners, show: access.partnersRead },
     {
       // Sans les réglages (chargé, juriste…), l'onglet mène aux jours fériés, seuls lisibles.
       href: access.settings ? recoveryPaths.settings : recoveryPaths.holidays,

@@ -6,6 +6,10 @@ const CASES = `${ROOT}/dossiers`;
 const PRICING = `${ROOT}/tarification`;
 const SETTINGS = `${ROOT}/reglages`;
 const INVOICES = `${ROOT}/factures`;
+const PARTNERS = `${ROOT}/partenaires`;
+
+/** Filtres de la liste des partenaires lus dans l'adresse (métier, statut, commune). */
+export const PARTNER_PARAMS = { kind: 'metier', status: 'statut', communeKey: 'commune' } as const;
 
 /**
  * Filtres de la file des dossiers lus dans l'adresse (paramètres en français), traduits pour
@@ -58,4 +62,8 @@ export const recoveryPaths = {
   invoice: (value: string) => `${INVOICES}/${id(value)}`,
   /** Factures de commission d'un créancier (filtre `creancier` de la liste des factures). */
   invoicesOf: (creditorId: string) => `${INVOICES}?creancier=${id(creditorId)}`,
+  /** Référentiel des huissiers et avocats partenaires. */
+  partners: PARTNERS,
+  newPartner: `${PARTNERS}/nouveau`,
+  partner: (value: string) => `${PARTNERS}/${id(value)}`,
 } as const;

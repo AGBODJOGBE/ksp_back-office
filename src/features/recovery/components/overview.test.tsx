@@ -48,6 +48,7 @@ describe('onglets du Recouvrement selon les rôles du contrat', () => {
       'Dossiers',
       'Tarification',
       'Factures de commission',
+      'Partenaires',
       'Réglages',
     ]);
     expect(screen.getByRole('link', { name: 'Réglages' })).toHaveAttribute('href', '/recouvrement/reglages');

@@ -21,10 +21,13 @@ import { CaseJournal } from './case-journal';
 import { CaseMoney } from './case-money';
 import { CaseNegotiation } from './case-negotiation';
 import { CurrentPlan, Promises, ScaleSummary } from './case-plan';
+import { CaseClosure } from './case-closure';
+import { CaseDocuments } from './case-documents';
+import { CaseLitigation, NextAction } from './case-litigation';
 import { CaseAssignment, CaseReview } from './case-review';
 import { CaseSteps } from './case-steps';
 import { CaseAmounts, CaseParties, CaseSynthesis } from './case-summary';
-import { BackLink, Note, Panel, ResourceView, useRecoveryAccess } from './parts';
+import { BackLink, Panel, ResourceView, useRecoveryAccess } from './parts';
 
 const t = caseDetailTexts;
 const a = caseActionTexts;
@@ -44,9 +47,11 @@ function CaseContent({
   const litigation = isLitigation(item.stage);
   const working = access.work && OPEN.includes(item.status);
   const negotiable = access.work && item.status === 'active' && !litigation;
+  const closureShown = item.status !== 'draft' && item.status !== 'awaiting_fee';
   return (
     <div className="grid gap-6">
-      <CaseSteps item={item} litigationShown={litigation} />
+      <CaseSteps item={item} litigationShown={litigation} closureShown={closureShown} />
+      <NextAction item={item} />
       <div className="grid gap-6 lg:grid-cols-2">
         <CaseSynthesis detail={detail} />
         <CaseAmounts item={item} />
@@ -71,13 +76,11 @@ function CaseContent({
       <Panel title={t.disputes.title} id="dossier-contestations">
         <Disputes item={item} access={access} onDone={onDone} />
       </Panel>
-      {litigation ? (
-        <Panel title={t.litigation.title} id="dossier-contentieux">
-          <Note>{t.litigation.text}</Note>
-        </Panel>
-      ) : null}
+      {litigation ? <CaseLitigation item={item} access={access} onDone={onDone} /> : null}
       <CaseMoney item={item} access={access} onDone={onDone} />
-      <CaseParties item={item} />
+      <CaseDocuments item={item} access={access} onDone={onDone} />
+      {closureShown ? <CaseClosure item={item} access={access} onDone={onDone} /> : null}
+      <CaseParties item={item} onRenew={access.debtorRelations ? onDone : undefined} />
     </div>
   );
 }

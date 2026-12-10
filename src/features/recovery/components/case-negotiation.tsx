@@ -20,8 +20,8 @@ const c = recoveryTexts.common;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const day = (value: string) => formatDate(`${value}T12:00:00+01:00`);
 
-/** Champs de l'échéancier et estimation locale face au barème (indicative). */
-function PlanFields({ item }: { item: Case }) {
+/** Champs de l'échéancier et estimation locale face au barème (indicative). `prefix` : identifiants uniques. */
+export function PlanFields({ item, prefix = 'echeancier' }: { item: Case; prefix?: string }) {
   const [values, setValues] = useState({ first: '', date: '', rhythm: 'monthly' as PlanRhythm, count: '' });
   const change = (patch: Partial<typeof values>) => setValues((current) => ({ ...current, ...patch }));
   const first = Number(values.first.replace(/\s/g, ''));
@@ -42,7 +42,7 @@ function PlanFields({ item }: { item: Case }) {
       {item.planScale.acceptsPaymentPlan ? null : <p className="text-small text-warning">{t.plan.noScale}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
-          id="echeancier-premier"
+          id={`${prefix}-premier`}
           name="firstAmount"
           inputMode="numeric"
           label={t.plan.firstAmount}
@@ -50,7 +50,7 @@ function PlanFields({ item }: { item: Case }) {
           onChange={(event) => change({ first: event.target.value })}
         />
         <TextField
-          id="echeancier-date"
+          id={`${prefix}-date`}
           name="firstDueDate"
           type="date"
           label={t.plan.firstDueDate}
@@ -58,7 +58,7 @@ function PlanFields({ item }: { item: Case }) {
           onChange={(event) => change({ date: event.target.value })}
         />
         <SelectField
-          id="echeancier-rythme"
+          id={`${prefix}-rythme`}
           name="rhythm"
           label={t.plan.rhythm}
           value={values.rhythm}
@@ -71,7 +71,7 @@ function PlanFields({ item }: { item: Case }) {
           ))}
         </SelectField>
         <TextField
-          id="echeancier-nombre"
+          id={`${prefix}-nombre`}
           name="installmentsCount"
           inputMode="numeric"
           label={t.plan.count}
@@ -107,9 +107,23 @@ function PlanFields({ item }: { item: Case }) {
           <p className="text-ink-muted">{t.plan.estimateNote}</p>
         </section>
       ) : null}
-      <TextAreaField id="echeancier-note" name="note" label={t.noteOptional} maxLength={1000} />
+      <TextAreaField id={`${prefix}-note`} name="note" label={t.noteOptional} maxLength={1000} />
     </>
   );
+}
+
+/** Conditions saisies dans `PlanFields` : les conditions, ou le message à afficher. */
+export function planTerms(
+  data: FormData,
+): { firstAmount: number; firstDueDate: string; rhythm: PlanRhythm; installmentsCount: number } | string {
+  const firstAmount = positiveAmount(data, 'firstAmount');
+  if (firstAmount === null) return c.invalidAmount;
+  const firstDueDate = field(data, 'firstDueDate');
+  if (!DAY.test(firstDueDate)) return t.promise.invalidDate;
+  const count = field(data, 'installmentsCount');
+  if (!/^\d{1,2}$/.test(count) || Number(count) < 1 || Number(count) > 52) return t.plan.invalidCount;
+  const rhythm = field(data, 'rhythm') as PlanRhythm;
+  return { firstAmount, firstDueDate, rhythm, installmentsCount: Number(count) };
 }
 
 /** Proposer un échéancier (R-EC-01) et une remise (R-PR-05) : idempotents (contrat). */
@@ -130,28 +144,12 @@ export function CaseNegotiation({ item, onDone }: { item: Case; onDone: OnDone }
         confirmLabel={t.plan.open}
         labels={confirmLabels}
         onConfirm={(data) => {
-          const firstAmount = positiveAmount(data, 'firstAmount');
-          if (firstAmount === null) return Promise.resolve(c.invalidAmount);
-          const firstDueDate = field(data, 'firstDueDate');
-          if (!DAY.test(firstDueDate)) return Promise.resolve(t.promise.invalidDate);
-          const count = field(data, 'installmentsCount');
-          if (!/^\d{1,2}$/.test(count) || Number(count) < 1 || Number(count) > 52) {
-            return Promise.resolve(t.plan.invalidCount);
-          }
+          const terms = planTerms(data);
+          if (typeof terms === 'string') return Promise.resolve(terms);
           const note = field(data, 'note');
           return attempt(async () => {
             const plan = await idempotent(planKey, (key) =>
-              proposePlan(
-                item.id,
-                {
-                  firstAmount,
-                  firstDueDate,
-                  rhythm: field(data, 'rhythm') as PlanRhythm,
-                  installmentsCount: Number(count),
-                  ...(note ? { note } : {}),
-                },
-                key,
-              ),
+              proposePlan(item.id, { ...terms, ...(note ? { note } : {}) }, key),
             );
             onDone(plan.withinScale ? t.plan.within : t.plan.outside);
           });

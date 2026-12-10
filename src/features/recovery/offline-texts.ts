@@ -21,6 +21,7 @@ export const offlineTexts = {
   },
   open: (number: string) => `Ouvrir le dossier ${number}`,
   noReference: 'Aucune',
+  transferBy: (date: string) => `Virement du partenaire à KSP attendu au plus tard le ${date}`,
   approve: 'Valider',
   approveLabel: (number: string, amount: string) => `Valider le paiement de ${amount} du dossier ${number}`,
   approveTitle: 'Valider le paiement hors ligne',

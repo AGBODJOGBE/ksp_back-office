@@ -30,7 +30,7 @@ const s = caseActionTexts.stage;
 const d = caseActionTexts.dispute;
 const r = caseDetailTexts.disputes;
 
-/** Changer d'étape : seulement vers les étapes amiables suivantes ; motif de 3 à 1 000 caractères. */
+/** Changer d'étape : vers les étapes suivantes, jusqu'à la mise en demeure ; motif de 3 à 1 000 caractères. */
 export function StageChange({ item, onDone }: { item: Case; onDone: OnDone }) {
   const targets = stageTargets(item);
   if (!targets.length) return null;

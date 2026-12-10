@@ -193,6 +193,7 @@ const offlinePayment = {
   collectionId: null,
   createdAt: '2026-11-24T10:00:00Z',
   partnerAssignmentId: null,
+  transferBy: null,
 };
 
 type Response =
