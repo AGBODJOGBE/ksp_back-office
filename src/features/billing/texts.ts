@@ -2,12 +2,7 @@ import type { BadgeTone } from '@/components/ui/badge';
 
 /** Textes de la facturation du back-office (module Finance). Un état inconnu retombe sur son code brut. */
 
-export const billingPaths = {
-  invoices: '/finance/factures',
-  invoice: (id: string) => `/finance/factures/${encodeURIComponent(id)}`,
-  settings: '/finance/reglages',
-  creditNotes: '/finance/avoirs',
-} as const;
+export { billingPaths } from './paths';
 
 type StatusLabel = { label: string; tone: BadgeTone };
 

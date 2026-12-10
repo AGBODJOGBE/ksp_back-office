@@ -110,16 +110,16 @@ Le nom d'une fonctionnalité est celui du service du backend, en anglais (le cod
 
 Une flèche signifie « peut importer ». Les règles, identiques au portail, sont dans `eslint.config.mjs` (`no-restricted-imports`) :
 
-| Règle                                                                                                          | Où                                                             |
-| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Imports relatifs limités au dossier courant (`./`) ; ailleurs, alias `@/`                                      | tout `src/`                                                    |
-| Une fonctionnalité s'importe par `@/features/<domaine>` (ou `/server`, `/session`, `/organizations`, `/queue`) | tout `src/`                                                    |
-| Dans sa propre fonctionnalité : `./…` ou `@/features/<domaine>/…`, jamais son propre `index.ts`                | `features/<domaine>/`                                          |
-| Rien n'importe `@/app`                                                                                         | `features`, `components`, `lib`, `config`, `i18n` (hors tests) |
-| Aucune fonctionnalité                                                                                          | `components`, `lib`, `config`, `i18n` (hors tests)             |
-| Aucun composant                                                                                                | `lib`, `config`, `i18n`                                        |
-| `components/ui` n'importe que `components/ui` et `lib` (ni `config`, ni `i18n`, ni le reste)                   | `components/ui`                                                |
-| `fetch` interdit hors de `src/lib/api` (F-004)                                                                 | tout le dépôt sauf tests et `e2e`                              |
+| Règle                                                                                                                  | Où                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Imports relatifs limités au dossier courant (`./`) ; ailleurs, alias `@/`                                              | tout `src/`                                                    |
+| Une fonctionnalité s'importe par `@/features/<domaine>` (ou `/server`, `/session`, `/organizations`, `/queue`, `/nav`) | tout `src/`                                                    |
+| Dans sa propre fonctionnalité : `./…` ou `@/features/<domaine>/…`, jamais son propre `index.ts`                        | `features/<domaine>/`                                          |
+| Rien n'importe `@/app`                                                                                                 | `features`, `components`, `lib`, `config`, `i18n` (hors tests) |
+| Aucune fonctionnalité                                                                                                  | `components`, `lib`, `config`, `i18n` (hors tests)             |
+| Aucun composant                                                                                                        | `lib`, `config`, `i18n`                                        |
+| `components/ui` n'importe que `components/ui` et `lib` (ni `config`, ni `i18n`, ni le reste)                           | `components/ui`                                                |
+| `fetch` interdit hors de `src/lib/api` (F-004)                                                                         | tout le dépôt sauf tests et `e2e`                              |
 
 Les fonctionnalités sont lues dans `src/features` au lancement d'ESLint : une nouvelle fonctionnalité reçoit ses règles sans modifier la configuration. Limite connue : un `import()` dynamique n'est pas contrôlé.
 
@@ -257,7 +257,7 @@ app/(app)/clients/           layout, entreprises, entreprises/[id]
 
 | Adresse                     | Écran                                                                                                        | Rôles (contrat)                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `/finance`                  | redirige vers `/finance/factures`                                                                            | —                                                                         |
+| `/finance`                  | redirige vers le premier onglet permis (`finance-home.tsx`) : factures, ou transactions                      | —                                                                         |
 | `/finance/factures`         | Factures : filtres `?etat=`, `?entreprise=` (organisation), `?mission=` (contrat), passés à la gateway       | `finance_officer`, `cleaning_supervisor`, `cleaning_admin`, `super_admin` |
 | `/finance/factures/[id]`    | Fiche : montants, échéance, en-tête figé, lignes au prorata, règlements ; paiement manuel (confirmation)     | idem                                                                      |
 | `/finance/paiements`        | Paiements en ligne : filtres `?etat=`, `?objet-type=`, `?objet=` ; alerte des paiements « à examiner »       | `finance_officer`, `cleaning_admin`, `super_admin`                        |
@@ -441,6 +441,37 @@ Fiche d'une demande, vue du groupe, formulaires de devis et boîte de position s
 Mesure du 9 novembre 2026, après le module Notifications (ADR-039) : `/notifications/envois` et `/notifications/modeles` 212,5 Ko (écrans chargés à la demande ; budget « espace connecté » : 215 Ko) ; `/` 213,0 Ko.
 
 Mesure du 24 novembre 2026, Nettoyage v2, sous-lot 1a (`pnpm build && pnpm size`) : `/nettoyage` et ses 24 sous-pages statiques 216,8 Ko (avant : 217,5 Ko pour les pages v1) ; autres pages inchangées (à 0,1 Ko près). Les écrans du catalogue, du tarif, du simulateur et des réglages sont des morceaux chargés à la demande (`lazy.tsx`) ; la coque ne charge que les onglets, les menus de section (`sections.ts`) et la session. Les fiches (`[id]`) n'apparaissent pas dans `pnpm size`.
+
+## Grand livre de la finance (`features/wallet`, ADR-065)
+
+Neuf routes `/api/v1/admin/finance/*` (service wallet), toutes en lecture, chacune avec sa permission (`x-ksp-permission`, ADR-057 ; repli sur `x-ksp-default-roles` pour un jeton sans permissions) décidée dans `features/wallet/access.ts` (`ledgerAccess`, `transactionScope`).
+
+```
+features/wallet/
+├── ledger-schemas.ts, ledger-api.ts, ledger-texts.ts   transactions, export, portefeuille de la plateforme
+├── paths.ts, nav.ts         adresses ; point d'entrée `/nav` (droits et adresses, sans écrans)
+└── components/              transactions-list, transaction-filters, transaction-export, transaction-detail,
+                             transaction-entries, platform-wallet, platform-summary, ledger-parts, ledger-lazy
+app/(app)/finance/           transactions/, transactions/[id], portefeuilles/plateforme, finance-home.tsx
+```
+
+| Route du contrat                                             | Écran                                                   | Permission                          |
+| ------------------------------------------------------------ | ------------------------------------------------------- | ----------------------------------- |
+| `GET /admin/finance/transactions`                            | `/finance/transactions` (toutes les activités)          | `wallet.transactions.read`          |
+| `GET /admin/finance/cleaning/transactions`                   | `/finance/transactions` (Nettoyage seul)                | `wallet.transactions.read_cleaning` |
+| `GET /admin/finance/recovery/transactions`                   | `/finance/transactions` (Recouvrement seul)             | `wallet.transactions.read_recovery` |
+| `GET /admin/finance/transactions/export`                     | bouton « Exporter (CSV) » de la liste (période requise) | `wallet.transactions.export`        |
+| `GET /admin/finance/{,cleaning/,recovery/}transactions/{id}` | `/finance/transactions/[id]?activite=`                  | comme la liste                      |
+| `GET /admin/finance/platform-wallet`                         | `/finance/portefeuilles/plateforme` (résumé)            | `wallet.platform_wallet.read`       |
+| `GET /admin/finance/platform-wallet/statement`               | `/finance/portefeuilles/plateforme` (relevé)            | `wallet.platform_wallet.read`       |
+
+- **Filtres dans l'adresse** : `?activite=`, `?poste=`, `?sorte=`, `?appelant=` (codes du contrat), `?du=`/`?au=` (jours du Bénin, `au` inclus à l'écran, envoyé comme lendemain exclu), `?type=&titulaire=`, `?objet-type=&objet=` (posés par les liens de la fiche). Sans `wallet.transactions.read`, la liste lit la route de l'activité permise (Nettoyage ou Recouvrement) ; l'activité choisie suit la fiche (`?activite=`).
+- **Export** : `api.download` (`src/lib/api`, `Accept: text/csv`), seulement sur clic, période obligatoire, mêmes filtres que la liste ; le nom vient de `Content-Disposition` s'il est lisible, sinon `transactions-<du>-<au>.csv` (la gateway n'expose pas cet en-tête à CORS).
+- **Montants** : entiers XOF ; `platformRevenue` et les lignes du relevé signés comme le contrat (« + », « − ») ; les écritures dans la colonne de leur sens (débit / crédit). Énumérations strictes (`FinanceActivity`, `FinanceCategory`, `FinanceTransactionKind`).
+- **Point d'entrée `/nav`** (`billing`, `payment`, `wallet`) : les onglets de la Finance importaient les index, qui gardent les `dynamic()` des écrans (appel au niveau du module) et leurs textes : 10 Ko compressés sur toutes les pages du module. **À valider**, comme `/organizations`.
+- **Module** : `recovery_admin` ajouté aux rôles de Finance (rôle par défaut de `wallet.transactions.read_recovery`) ; il n'y voit que « Transactions » (**à valider**).
+
+Mesure du 10 décembre 2026 (`pnpm build && pnpm size`) : pages statiques de la Finance de 219,1 à 219,8 Ko avant, de 215,7 à 217,3 Ko après (`/finance/transactions` 216,8 Ko, `/finance/portefeuilles/plateforme` 217,3 Ko).
 
 ## Ajouter une fonctionnalité
 
