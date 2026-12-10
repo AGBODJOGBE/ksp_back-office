@@ -144,7 +144,18 @@ export function OfflinePayments() {
       header: t.columns.amount,
       cell: (payment) => <span className="tabular-nums">{formatXof(payment.amount)}</span>,
     },
-    { key: 'source', header: t.columns.source, cell: (payment) => offlineSourceLabel(payment.source) },
+    {
+      key: 'source',
+      header: t.columns.source,
+      cell: (payment) => (
+        <span className="grid gap-1">
+          <span>{offlineSourceLabel(payment.source)}</span>
+          {payment.transferBy ? (
+            <span className="text-small text-ink-muted">{t.transferBy(day(payment.transferBy))}</span>
+          ) : null}
+        </span>
+      ),
+    },
     { key: 'received', header: t.columns.received, cell: (payment) => day(payment.receivedOn) },
     { key: 'reference', header: t.columns.reference, cell: (payment) => payment.reference ?? t.noReference },
     {

@@ -1,5 +1,13 @@
 import * as z from 'zod/mini';
 import {
+  caseDocumentSchema,
+  closureSchema,
+  feeQuoteSchema,
+  formalNoticeSchema,
+  partnerAssignmentSchema,
+  provisionSchema,
+} from './litigation-schemas';
+import {
   actorSchema,
   CASE_KINDS,
   CASE_STAGES,
@@ -13,8 +21,8 @@ import {
 /*
  * File et fiche d'un dossier (contrat `ksp-api.v1.yaml` : `RecoveryCasePage`, `RecoveryAdminCase`) et
  * énumérations des actions. Seuls les champs lus par les écrans sont décrits, fidèles au contrat ; les
- * autres (mandat, pièces, devis, provisions, partenaire…) sont ignorés. Journal, remise et paiements
- * hors ligne : `journal-schemas.ts`.
+ * autres (mandat, frais, remises…) sont ignorés. Contentieux et pièces : `litigation-schemas.ts` ;
+ * journal, remise et paiements hors ligne : `journal-schemas.ts`.
  */
 
 const nullableString = z.nullable(z.string());
@@ -52,15 +60,9 @@ export const CASE_NATURES = [
   'rent',
   'other',
 ] as const;
-export const CLOSURE_REASONS = [
-  'paid',
-  'settlement_executed',
-  'dispute_upheld',
-  'abandoned_by_creditor',
-  'unrecoverable',
-  'prescribed',
-] as const;
 export const DISPUTE_RESOLUTIONS = ['resume', 'correct_amount', 'close'] as const;
+/** Qui doit agir sur un échéancier en cours d'accord (`RecoveryPaymentPlan.awaiting`). */
+export const PLAN_AWAITING = ['agent', 'supervisor', 'creditor', 'debtor_signature'] as const;
 
 export type PlanRhythm = (typeof PLAN_RHYTHMS)[number];
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
@@ -157,6 +159,9 @@ export const paymentPlanSchema = z.object({
   signedAt: nullableString,
   missedCount: z.int(),
   createdAt: z.string(),
+  counterProposalOf: z.optional(nullableString),
+  awaiting: z.optional(z.nullable(z.enum(PLAN_AWAITING))),
+  rejectionReason: z.optional(nullableString),
 });
 export type PaymentPlan = z.infer<typeof paymentPlanSchema>;
 
@@ -219,18 +224,21 @@ export const caseSchema = z.object({
   prescriptionDate: nullableString,
   score: z.nullable(z.int()),
   assignedAgent: z.nullable(actorSchema),
+  partnerAssignment: z.nullable(partnerAssignmentSchema),
   pricing: z.nullable(z.object({ commissionSummary: z.string() })),
   currentPlan: z.nullable(paymentPlanSchema),
   promises: z.array(promiseSchema),
   collections: z.array(collectionSchema),
+  documents: z.array(caseDocumentSchema),
   disputes: z.array(disputeSchema),
+  notices: z.array(formalNoticeSchema),
+  feeQuotes: z.array(feeQuoteSchema),
+  provisions: z.array(provisionSchema),
   stageHistory: z.array(transitionSchema),
   nextDeadline: z.nullable(deadlineSchema),
   reviewNote: nullableString,
   rejectionReason: z.nullable(z.enum([...REJECTION_REASONS, 'incomplete'])),
-  closure: z.nullable(
-    z.object({ reason: z.enum(CLOSURE_REASONS), note: nullableString, closedAt: z.string() }),
-  ),
+  closure: z.nullable(closureSchema),
   createdAt: z.string(),
   submittedAt: nullableString,
   acceptedAt: nullableString,

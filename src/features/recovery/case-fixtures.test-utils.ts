@@ -203,6 +203,7 @@ export const offlinePayment = (overrides: Record<string, unknown> = {}) => ({
   collectionId: null,
   createdAt: '2026-11-24T10:00:00Z',
   partnerAssignmentId: null,
+  transferBy: null,
   ...overrides,
 });
 

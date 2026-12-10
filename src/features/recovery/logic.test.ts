@@ -36,7 +36,10 @@ describe('droits d’affichage du Recouvrement (rôles du contrat)', () => {
       commissionInvoices: true,
     });
     const admin = recoveryAccess(fromRoles(['recovery_admin']));
-    expect(Object.entries(admin).filter(([, value]) => !value)).toEqual([['offlinePayments', false]]);
+    expect(Object.entries(admin).filter(([, value]) => !value)).toEqual([
+      ['provisionRefunds', false],
+      ['offlinePayments', false],
+    ]);
     expect(Object.values(recoveryAccess(['super_admin'])).every(Boolean)).toBe(true);
     expect(Object.values(recoveryAccess(['cleaning_admin'])).some(Boolean)).toBe(false);
   });

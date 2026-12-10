@@ -2,6 +2,12 @@ import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+/**
+ * Stockage des fichiers (service file, ADR-038) : les pièces du recouvrement (preuve de remise d'une
+ * mise en demeure, pièce de clôture) y sont envoyées directement, à une adresse présignée. Origine fixée
+ * au build, facultative : sans elle, l'envoi d'une pièce est refusé par la CSP (comme au portail).
+ */
+const fileStorageOrigin = process.env.NEXT_PUBLIC_FILE_STORAGE_ORIGIN?.trim() ?? '';
 
 /**
  * Politique de sécurité du contenu : le navigateur ne parle qu'au site lui-même et à la gateway.
@@ -13,7 +19,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiUrl}${isDev ? ' ws:' : ''}`,
+  `connect-src 'self' ${apiUrl}${fileStorageOrigin ? ` ${fileStorageOrigin}` : ''}${isDev ? ' ws:' : ''}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -34,6 +34,30 @@ const ROLES = {
   /** Trancher une contestation (`POST /recovery/cases/{id}/disputes/{dispute}/resolution`). */
   disputes: [LEGAL, ADMIN, SUPER_ADMIN],
   /**
+   * Contentieux du juriste : mise en demeure et sa remise, escalade (devis), partenaires proposés,
+   * assignation et retrait d'un partenaire, pièces montrées au partenaire (`/recovery/cases/{id}/notices*`,
+   * `…/escalations`, `…/partner-suggestions`, `…/partner`, `…/partner-assignments/{a}/withdraw`,
+   * `…/documents/{d}/partner-visibility`).
+   */
+  litigation: [LEGAL, ADMIN, SUPER_ADMIN],
+  /** Clôturer un dossier (`POST /recovery/cases/{id}/close`). */
+  close: [SUPERVISOR, ADMIN, SUPER_ADMIN],
+  /** Exporter le journal de preuve (`POST /recovery/cases/{id}/journal/export`). */
+  journalExport: [LEGAL, ADMIN, SUPER_ADMIN, SUPERVISOR],
+  /** Lire une pièce du dossier (`GET /recovery/cases/{id}/documents/{d}/download-url`). */
+  documents: [AGENT, SUPERVISOR, LEGAL, ADMIN, SUPER_ADMIN, FINANCE],
+  /**
+   * Répondre à une proposition d'échéancier du débiteur (`POST /recovery/payment-plans/{id}/review`) et
+   * remplacer le lien personnel du débiteur (`POST /recovery/cases/{id}/debtor-link-renewals`).
+   */
+  debtorRelations: [AGENT, SUPERVISOR, ADMIN, SUPER_ADMIN],
+  /** Remboursement du reste des provisions (`POST /recovery/cases/{id}/provision-refunds`). */
+  provisionRefunds: [FINANCE, SUPER_ADMIN],
+  /** Partenaires en lecture (`GET /recovery/partners*`). */
+  partnersRead: [LEGAL, ADMIN, SUPER_ADMIN, SUPERVISOR],
+  /** Référencer, modifier, activer, suspendre un partenaire (`POST`, `PUT /recovery/partners*`). */
+  partnersManage: [LEGAL, ADMIN, SUPER_ADMIN],
+  /**
    * Argent hors ligne : file à valider, saisie, validation, refus, remboursement d'un trop-perçu
    * (`/recovery/offline-payments*`, `/recovery/cases/{id}/offline-payments`, `…/overpayment-refunds`).
    */
