@@ -4,7 +4,13 @@
  * requête, corps, en-têtes).
  */
 
-export type FakeResponse = { status: number; body?: unknown };
+/** Réponse JSON (`body`), ou fichier (`text`, avec ses en-têtes : export CSV). */
+export type FakeResponse = {
+  status: number;
+  body?: unknown;
+  text?: string;
+  headers?: Record<string, string>;
+};
 type Handler = FakeResponse | ((body: unknown, url: URL) => FakeResponse);
 
 export interface GatewayCall {
@@ -39,6 +45,12 @@ export function stubGateway(routes: Record<string, Handler | Handler[]>) {
     if (!queue?.length) throw new Error(`Route non simulée : ${method} ${url.pathname}`);
     const handler = (queue.length > 1 ? queue.shift() : queue[0]) as Handler;
     const response = typeof handler === 'function' ? handler(body, url) : handler;
+    if (response.text !== undefined) {
+      return new Response(response.text, {
+        status: response.status,
+        headers: { 'X-Correlation-Id': 'c-test', ...response.headers },
+      });
+    }
     return new Response(response.body === undefined ? null : JSON.stringify(response.body), {
       status: response.status,
       headers: { 'Content-Type': 'application/json', 'X-Correlation-Id': 'c-test' },

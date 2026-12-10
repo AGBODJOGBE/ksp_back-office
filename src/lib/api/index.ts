@@ -3,7 +3,7 @@ import { type ApiClient, createApiClient } from './client';
 import { session } from './session';
 
 export { ApiError } from './errors';
-export type { ApiClient, RequestOptions } from './client';
+export type { ApiClient, DownloadedFile, RequestOptions } from './client';
 export {
   session,
   useSession,
