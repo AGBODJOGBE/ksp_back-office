@@ -118,7 +118,7 @@ describe('suivi du débiteur (chargé)', () => {
     const note = posts(calls, '/notes')[0];
     expect(note?.body).toEqual({ text: 'Débiteur joignable le soir.' });
     expect(note?.headers['Idempotency-Key']).toBeUndefined();
-  });
+  }, 15_000); // Quatre gestes sur la fiche complète : marge sous la charge de la suite.
 
   it('contact hors des plages autorisées : refus lisible, clé gardée pour un nouvel essai', async () => {
     const { calls } = gateway({

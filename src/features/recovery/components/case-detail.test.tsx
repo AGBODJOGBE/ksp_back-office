@@ -46,7 +46,10 @@ describe('fiche dossier', () => {
       '2. Notificationen cours',
       '3. Échéancierà venir',
       '4. Relance amiableà venir',
-      '5. Contentieux (bientôt)à venir',
+      '5. Mise en demeureà venir',
+      '6. Escaladeà venir',
+      '7. Partenaireà venir',
+      '8. Clôtureà venir',
     ]);
     expect(within(steps).getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step');
     expect(screen.getByText('10 % à l’amiable')).toBeInTheDocument();
@@ -166,16 +169,21 @@ describe('fiche dossier', () => {
     );
   });
 
-  it('contentieux : « bientôt », sans aucun bouton du contentieux ; dossier introuvable', async () => {
+  it('contentieux (superviseur) : lecture, action suivante, sans geste du juriste ; dossier introuvable', async () => {
     stubGateway({
       [`GET ${CASE}`]: ok(adminCase({ stage: 'formal_notice' })),
       [`GET ${CASE}/journal`]: ok(journalPage([])),
     });
     const { unmount } = render(<CaseDetail id={CASE_ID} />);
-    expect(await screen.findByRole('heading', { name: 'Contentieux : bientôt' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Contentieux' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Action suivante' })).toBeInTheDocument();
+    expect(screen.getByText('Émettre la mise en demeure.')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /mise en demeure|huissier|Clôturer|Exporter/i }),
+      screen.queryByRole('button', { name: /Émettre la mise en demeure|Proposer une étape payante/ }),
     ).not.toBeInTheDocument();
+    expect(screen.getByText(/reviennent au juriste/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clôturer le dossier' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Exporter le journal de preuve' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Changer d’étape' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Proposer un échéancier' })).not.toBeInTheDocument();
     unmount();

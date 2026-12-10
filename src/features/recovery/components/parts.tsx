@@ -183,3 +183,15 @@ export function FormFooter({
     </div>
   );
 }
+
+/** Sous-partie titrée d'un bloc de la fiche (titre de niveau 3, relié par `aria-labelledby`). */
+export function SubSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="border-line grid min-w-0 gap-4 border-t pt-4">
+      <h3 id={id} className="font-display text-ink font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { DescriptionList } from '@/components/ui/description-list';
 import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { formatDate, formatDateTime, formatXof } from '@/lib/format';
@@ -5,6 +6,8 @@ import { caseDetailTexts } from '@/features/recovery/case-detail-texts';
 import type { AdminCase, Case, Debtor } from '@/features/recovery/case-schemas';
 import { closureLabel, debtorRoleLabel, natureLabel, rejectionLabel } from '@/features/recovery/case-texts';
 import { actorName, deadlineLabel, kindLabel } from '@/features/recovery/texts';
+import type { OnDone } from './case-action-parts';
+import { DebtorLinkRenewal } from './case-debtor';
 import { Panel } from './parts';
 
 const t = caseDetailTexts;
@@ -94,7 +97,7 @@ export function CaseAmounts({ item }: { item: Case }) {
   );
 }
 
-function DebtorCard({ debtor }: { debtor: Debtor }) {
+function DebtorCard({ debtor, action }: { debtor: Debtor; action?: ReactNode }) {
   const d = t.debtors;
   const list = (values: string[]) => (values.length ? values.join(', ') : d.none);
   return (
@@ -112,19 +115,28 @@ function DebtorCard({ debtor }: { debtor: Debtor }) {
           { term: d.commune, value: debtor.communeKey },
         ]}
       />
+      {action ? <div>{action}</div> : null}
     </li>
   );
 }
 
-/** Débiteurs et créances : coordonnées affichées seulement parce que le contrat les renvoie. */
-export function CaseParties({ item }: { item: Case }) {
+/**
+ * Débiteurs et créances : coordonnées affichées seulement parce que le contrat les renvoie. `onRenew` :
+ * remplacement du lien personnel d'un débiteur (dossier actif ou suspendu, rôles du contrat).
+ */
+export function CaseParties({ item, onRenew }: { item: Case; onRenew?: OnDone }) {
   const c = t.claims;
+  const renewable = onRenew && (item.status === 'active' || item.status === 'suspended');
   return (
     <>
       <Panel title={t.debtors.title} id="dossier-debiteurs">
         <ul className="grid gap-4">
           {item.debtors.map((debtor) => (
-            <DebtorCard key={debtor.id} debtor={debtor} />
+            <DebtorCard
+              key={debtor.id}
+              debtor={debtor}
+              action={renewable ? <DebtorLinkRenewal item={item} debtor={debtor} onDone={onRenew} /> : null}
+            />
           ))}
         </ul>
       </Panel>
